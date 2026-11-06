@@ -191,13 +191,14 @@ with DebugOps[Self, A] {
   protected[airstream] def removeExternalObserver(
     observer: Observer[A]
   ): Unit = {
-    runtime.traceRemovalRequested(observer)
+    val observableRuntime = runtime
+    observableRuntime.traceRemovalRequested(observer)
     if (isSafeToRemoveObserver) {
       // remove right now – useful for efficient recursive removals
       removeExternalObserverNow(observer)
     } else {
-      // schedule removal to happen when it's safe
-      getOrCreatePendingObserverRemovals.push(() => removeExternalObserverNow(observer))
+      // schedule removal to happen when it's safe; the propagation that drains it holds the runtime, so the entry is inline
+      getOrCreatePendingObserverRemovals.push(() => observableRuntime.run(removeExternalObserverNow(observer)))
     }
   }
 
@@ -211,8 +212,9 @@ with DebugOps[Self, A] {
       // remove right now – useful for efficient recursive removals
       removeInternalObserverNow(observer)
     } else {
-      // schedule removal to happen when it's safe
-      getOrCreatePendingObserverRemovals.push(() => removeInternalObserverNow(observer))
+      // schedule removal to happen when it's safe; the propagation that drains it holds the runtime, so the entry is inline
+      val observableRuntime = runtime
+      getOrCreatePendingObserverRemovals.push(() => observableRuntime.run(removeInternalObserverNow(observer)))
     }
   }
 

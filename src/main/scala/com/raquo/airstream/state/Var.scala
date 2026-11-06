@@ -59,21 +59,25 @@ with Named {
     *
     * @param mod (currValue, nextInput) => nextValue
     */
-  def updater[B](mod: (A, B) => A): Observer[B] = Observer.fromTry { nextInputTry =>
-    Transaction(runtime) { trx =>
-      nextInputTry match {
-        case Success(nextInput) =>
-          tryNow() match {
-            case Success(currentValue) =>
-              val nextValue = Try(mod(currentValue, nextInput)) // this does catch exceptions in mod
-              setCurrentValue(nextValue, trx)
-            case Failure(err) =>
-              AirstreamError.sendUnhandledError(
-                VarError("Unable to update a failed Var. Consider Var#tryUpdater instead.", cause = Some(err))
-              )
-          }
-        case Failure(err) =>
-          setCurrentValue(Failure[A](err), trx)
+  def updater[B](mod: (A, B) => A): Observer[B] = {
+    // The runtime is fixed at construction, so the observer touches this Var only inside its transaction.
+    val varRuntime = runtime
+    Observer.fromTry { nextInputTry =>
+      Transaction(varRuntime) { trx =>
+        nextInputTry match {
+          case Success(nextInput) =>
+            tryNow() match {
+              case Success(currentValue) =>
+                val nextValue = Try(mod(currentValue, nextInput)) // this does catch exceptions in mod
+                setCurrentValue(nextValue, trx)
+              case Failure(err) =>
+                AirstreamError.sendUnhandledError(
+                  VarError("Unable to update a failed Var. Consider Var#tryUpdater instead.", cause = Some(err))
+                )
+            }
+          case Failure(err) =>
+            setCurrentValue(Failure[A](err), trx)
+        }
       }
     }
   }
@@ -81,14 +85,17 @@ with Named {
   /** @param mod (currValue, nextInput) => nextValue
     *            Note: Must not throw!
     */
-  def tryUpdater[B](mod: (Try[A], B) => Try[A]): Observer[B] = Observer.fromTry { nextInputTry =>
-    Transaction(runtime) { trx =>
-      nextInputTry match {
-        case Success(nextInput) =>
-          val nextValue = mod(getCurrentValue, nextInput)
-          setCurrentValue(nextValue, trx)
-        case Failure(err) =>
-          setCurrentValue(Failure[A](err), trx)
+  def tryUpdater[B](mod: (Try[A], B) => Try[A]): Observer[B] = {
+    val varRuntime = runtime
+    Observer.fromTry { nextInputTry =>
+      Transaction(varRuntime) { trx =>
+        nextInputTry match {
+          case Success(nextInput) =>
+            val nextValue = mod(getCurrentValue, nextInput)
+            setCurrentValue(nextValue, trx)
+          case Failure(err) =>
+            setCurrentValue(Failure[A](err), trx)
+        }
       }
     }
   }

@@ -40,14 +40,16 @@ with EventStreamInstancePlatformOps[A] // dynamicImport on platforms that provid
     * @return the first value, the first stream error, or cancellation when the owner ends first
     */
   def firstFuture()(implicit owner: Owner): Future[A] = runtime.run {
+    val streamRuntime = runtime
     val result = Promise[A]()
     val observation = new ManualOwner
     val lifetime = new Subscription(owner, () => {
       result.tryFailure(new CancellationException("The owner ended before the stream's first event"))
       observation.killSubscriptions()
     })
+    // Propagation already holds the runtime, so this entry is inline; it keeps the kill inside the runtime wherever the observer runs.
     addObserver(Observer.fromTry[A] { event =>
-      if (result.tryComplete(event)) lifetime.kill()
+      streamRuntime.run { if (result.tryComplete(event)) lifetime.kill() }
     })(using observation)
     result.future
   }

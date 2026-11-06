@@ -119,9 +119,10 @@ class WebStorageVar[A] private[web] (
     // When we first enable sync, update this Var's value once,
     // if the stored value has changed since we've last read it.
     pullOnce(distinctOnly = true)
-    // Keep this var's value up-to-date
+    // Keep this var's value up-to-date. Enter this Var's runtime before reading it; inside its own propagation that is inline.
+    val varRuntime = runtime
     externalUpdates.foreach { ev =>
-      setFromStoredValue(Option(ev.newValue), distinctOnly = true)
+      varRuntime.run(setFromStoredValue(Option(ev.newValue), distinctOnly = true))
     }(syncOwner)
   }
 
