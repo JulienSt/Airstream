@@ -32,3 +32,6 @@ __pycache__/
 
 # Legacy formatter downloads from before buildkit
 .downloads/
+
+# Local scratch data, probe logs and test temp files of agent sessions
+.tmp/
