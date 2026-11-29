@@ -287,7 +287,7 @@ lazy val airstream = crossProject(JSPlatform, JVMPlatform, NativePlatform)
     mimaPreviousArtifacts := Set("com.raquo" %%% "airstream" % "17.2.0"),
     jsEnv := new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv(),
     scalaJSUseMainModuleInitializer := true,
-    scalacOptions += pointScalaJsSourceMapsToGithub("raquo/Airstream").value
+    scalacOptions ++= Seq(pointScalaJsSourceMapsToGithub("raquo/Airstream").value).filter(_.nonEmpty)
   )
   .jvmSettings(nonJavaScriptSettings)
   .nativeSettings(nonJavaScriptSettings)
