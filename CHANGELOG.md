@@ -1,3 +1,8 @@
+# Unreleased (Katabatic fork)
+
+* `TransferableSubscription.clearOwner()` preserves an owner attached from its
+  deactivation callback. Existing callers need no migration.
+
 # Changelog (pre-v0.11.0)
 
 Breaking changes in **bold**.

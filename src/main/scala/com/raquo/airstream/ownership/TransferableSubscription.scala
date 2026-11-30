@@ -116,12 +116,9 @@ class TransferableSubscription(
       throw new Exception("Unable to clear owner on DynamicTransferableSubscription while a transfer on this subscription is already in progress.")
     }
 
-    maybeSubscription.foreach { subscription =>
-      // @Warning[Fragile] Don't rush to add this check, figure out the real issue if we run into problems.
-      //  - if (subscription.isOwnerActive)
-      subscription.kill()
-    }
-
+    // Deactivation can synchronously attach a new owner.
+    val previous = maybeSubscription
     maybeSubscription = None
+    previous.foreach(_.kill())
   }
 }

@@ -229,4 +229,26 @@ class TransferableSubscriptionSpec extends UnitSpec {
     assert(activationCounter == 0)
     assert(deactivationCounter == 0)
   }
+  it("keeps the new owner installed by a deactivation callback during clearOwner") {
+    val original = makeDynamicOwner()
+    val recovery = makeDynamicOwner()
+    var starts = 0
+    var stops = 0
+    lazy val subscription: TransferableSubscription = new TransferableSubscription(
+      () => starts += 1,
+      () => {
+        stops += 1
+        if (stops == 1) subscription.setOwner(recovery)
+      }
+    )
+    original.activate()
+    subscription.setOwner(original)
+    subscription.clearOwner()
+    assert(subscription.hasOwner && !subscription.isCurrentOwnerActive)
+    recovery.activate()
+    assert(subscription.isCurrentOwnerActive && starts == 2 && stops == 1)
+    subscription.clearOwner()
+    assert(!subscription.hasOwner && starts == 2 && stops == 2)
+  }
+
 }
