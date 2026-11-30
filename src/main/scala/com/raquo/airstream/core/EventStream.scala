@@ -10,7 +10,7 @@ import com.raquo.airstream.distinct.{DistinctOps, DistinctStream}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.extensions._
 import com.raquo.airstream.javaflow.FlowPublisherStream
-import com.raquo.airstream.map.{MapOps, MapStream}
+import com.raquo.airstream.map.{MapOps, MapStream, MapTryStream}
 import com.raquo.airstream.misc._
 import com.raquo.airstream.ownership.{DynamicOwner, DynamicSubscription, ManualOwner, Owner, Subscription}
 import com.raquo.airstream.platform.{JsArray, JsCallback, PlatformCallbacks}
@@ -76,6 +76,10 @@ with EventStreamInstancePlatformOps[A] // dynamicImport on platforms that provid
     */
   override def map[B](project: A => B): EventStream[B] = {
     new MapStream(this, project, recover = None)
+  }
+
+  override def mapTry[B](project: A => Try[B]): EventStream[B] = {
+    new MapTryStream(parent = this, project)
   }
 
   /** If `recover` is defined and needs to be called, it can do the following:

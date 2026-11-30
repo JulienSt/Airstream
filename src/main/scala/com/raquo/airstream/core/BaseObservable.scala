@@ -54,6 +54,17 @@ with DebugOps[Self, A] {
 
   override def debugTopoRank: Int = topoRank
 
+  /** Map values directly into the value or error channel.
+    *
+    * Returned `Success(value)` emits a value; returned `Failure(error)` emits the exact error,
+    * including fatal errors, without throwing it. Parent errors pass through without calling `project`.
+    * Signal initial values and current values after restart use the same projection as updates.
+    *
+    * @param project Thrown non-fatal exceptions become observable errors, as with [[map]].
+    *                Thrown fatal exceptions are not intercepted.
+    */
+  def mapTry[B](project: A => Try[B]): Self[B]
+
   /** #WARNING: DO NOT USE THIS METHOD. Use flatMapSwitch... but actually learn about flatmapping first.
     * See https://github.com/raquo/Airstream/#flattening-observables
     */

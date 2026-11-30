@@ -1956,7 +1956,7 @@ Stream-only operators: `collectSuccess`, `collectFailure`
 
 Sources: [TryObservable](https://github.com/raquo/Airstream/blob/master/src/main/scala/com/raquo/airstream/extensions/TryObservable.scala), [TryStream](https://github.com/raquo/Airstream/blob/master/src/main/scala/com/raquo/airstream/extensions/TryStream.scala), [TrySignal](https://github.com/raquo/Airstream/blob/master/src/main/scala/com/raquo/airstream/extensions/TrySignal.scala)
 
-Also, some of the standard operators that deal with Try-s: `recoverToTry`, `EventStream.fromTry`, `Signal.fromTry`
+Also, some of the standard operators that deal with Try-s: `mapTry`, `recoverToTry`, `EventStream.fromTry`, `Signal.fromTry`
 
 
 ##### Either Operators
@@ -2605,7 +2605,9 @@ You can use it to get a stream of errors as plain values, for example:
 stream.recoverToTry.collect { case Failure(err) => err } // EventStream[Throwable]
 ```
 
-**`throwFailure`** lets you "un-recover" errors, i.e. it converts an observable of `Try[A]` into an observable of `A`, throwing the failure case into the error channel.
+**`throwFailure`** lets you "un-recover" errors: it converts an observable of `Try[A]` into an observable of `A`, emitting `Success(value)` as a value and `Failure(error)` through the error channel. It forwards the exact error object without throwing it, including fatal errors such as `LinkageError`; later successful events remain usable.
+
+**`mapTry(project: A => Try[B])`** maps successful values directly into the value or error channel: returned `Success(value)` emits a value, and returned `Failure(error)` emits the exact error, even when it is fatal. Parent errors pass through without calling `project`. Unexpected exceptions thrown by `project` retain normal `map` semantics: non-fatal exceptions become observable errors, while thrown fatal exceptions are not intercepted. The operator creates one synchronous mapping node, not a new inner observable for each event, and applies the same projection to a signal's initial and restarted current value.
 
 
 #### Handling Errors Using Observers

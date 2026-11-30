@@ -43,9 +43,11 @@ class TryObservable[A, Self[+_] <: Observable[?]](
     observable.map(_.fold(f, identity))
   }
 
-  /** Unwrap Try to "undo" `recoverToTry` – Encode Failure(err) as observable errors, and Success(v) as events */
+  /** Unwrap Try to "undo" `recoverToTry`: emit Failure(err) through the error channel and Success(v) as a value.
+    * The exact error is forwarded without throwing it, including fatal errors.
+    */
   def throwFailure: Self[A] = {
-    observable.map(_.fold(throw _, identity))
+    observable.mapTry(identity)
   }
 
   /** This `.split`-s an observable of Try-s by their `isSuccess` property.

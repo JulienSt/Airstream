@@ -8,7 +8,7 @@ import com.raquo.airstream.custom.CustomSource._
 import com.raquo.airstream.debug.{Debugger, DebuggerSignal, DebugOps, DebugSignalOps}
 import com.raquo.airstream.distinct.{DistinctOps, DistinctSignal}
 import com.raquo.airstream.extensions._
-import com.raquo.airstream.map.{MapOps, MapSignal}
+import com.raquo.airstream.map.{MapOps, MapSignal, MapTrySignal}
 import com.raquo.airstream.misc.StreamFromSignal
 import com.raquo.airstream.ownership.Owner
 import com.raquo.airstream.platform.JsArray
@@ -48,6 +48,10 @@ with SignalInstancePlatformOps[A] // dynamicImport on platforms that provide a m
     */
   override def map[B](project: A => B): Signal[B] = {
     new MapSignal(parent = this, project, recover = None)
+  }
+
+  override def mapTry[B](project: A => Try[B]): Signal[B] = {
+    new MapTrySignal(parent = this, project)
   }
 
   /** If `recover` is defined and needs to be called, it can do the following:
