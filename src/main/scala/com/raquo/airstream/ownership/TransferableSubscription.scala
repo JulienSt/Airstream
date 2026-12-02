@@ -1,5 +1,7 @@
 package com.raquo.airstream.ownership
 
+import com.raquo.airstream.ownership.TransferableSubscription.{Active, Deactivating, Inactive, Phase}
+
 /** This subscription is hyper dynamic, allowing you to change DynamicOwner on the fly.
   *
   * It works by creating DynamicSubscription-s under the hood with your provided owner and activate()
@@ -33,19 +35,20 @@ class TransferableSubscription(
   /** Whether we are currently transferring this subscription from one active owner to another active owner. */
   private var isLiveTransferInProgress: Boolean = false
 
-  /** Whether this subscription is active: true from the start of `activate()` until the end of
-    * `deactivate()`, so that `setOwner` calls made from inside those callbacks see it as active.
-    *
-    * #Note: This is different from [[isCurrentOwnerActive]] – see scaladoc comment on [[isActive]].
+  /** Where this subscription is in its own activation: Active from the start of `activate()`,
+    * Deactivating while `deactivate()` runs, Inactive otherwise. [[setOwner]] decides from it.
     */
-  private var _isActive: Boolean = false
+  private var phase: Phase = Inactive
 
-  /** This is different from [[isCurrentOwnerActive]] – an owner reports being active
+  /** Whether this subscription is active: true from the start of `activate()` until the end of
+    * `deactivate()`.
+    *
+    * This is different from [[isCurrentOwnerActive]] – an owner reports being active
     * for the whole time that it's activating or deactivating its subscriptions one by one,
     * so while it's activating, this subscription might not have been activated yet, and
     * while it's deactivating, this subscription might have been deactivated already.
     */
-  def isActive: Boolean = _isActive
+  def isActive: Boolean = phase != Inactive
 
   def hasOwner: Boolean = maybeSubscription.nonEmpty
 
@@ -70,8 +73,10 @@ class TransferableSubscription(
     if (maybeSubscription.exists(_.isOwnedBy(nextOwner))) {
       // Owner is the same – do nothing
     } else {
-      // We check our own activation status rather than the current owner's – see [[isActive]].
-      if (_isActive && nextOwner.isActive) {
+      // We check our own phase rather than the current owner's activity – see [[isActive]].
+      // A subscription that is deactivating has already let go: an active owner set from
+      // inside `deactivate()` activates it again instead of taking it over live.
+      if (phase == Active && nextOwner.isActive) {
         isLiveTransferInProgress = true
       }
 
@@ -103,7 +108,7 @@ class TransferableSubscription(
           // (proof – the previous subscription is active)
           if (!isLiveTransferInProgress) {
             // println(s"    - activating pilot dynSub which is:")
-            _isActive = true
+            phase = Active
             activate()
           }
           new Subscription(
@@ -113,8 +118,10 @@ class TransferableSubscription(
               // method was be called when killing the PREVIOUS subscription that we're replacing,
               // so we need to skip deactivation here because now the NEW subscription will do it instead.
               if (!isLiveTransferInProgress) {
+                phase = Deactivating
                 deactivate()
-                _isActive = false
+                // `deactivate()` may have handed this subscription to an active owner that activated it.
+                if (phase == Deactivating) phase = Inactive
               }
             }
           )
@@ -139,4 +146,15 @@ class TransferableSubscription(
     maybeSubscription = None
     previous.foreach(_.kill())
   }
+}
+
+private[ownership] object TransferableSubscription {
+
+  sealed trait Phase
+
+  case object Inactive extends Phase
+
+  case object Active extends Phase
+
+  case object Deactivating extends Phase
 }

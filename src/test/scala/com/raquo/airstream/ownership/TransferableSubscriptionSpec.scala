@@ -339,6 +339,55 @@ class TransferableSubscriptionSpec extends UnitSpec {
     assert(!subscription.hasOwner && starts == 2 && stops == 2)
   }
 
+  it("activates under an active owner installed by its own deactivation callback during clearOwner") {
+
+    var activationCounter = 0
+    var deactivationCounter = 0
+
+    val original = makeDynamicOwner()
+    val recovery = makeDynamicOwner()
+
+    var isActiveInsideDeactivate: Option[Boolean] = None
+
+    original.activate()
+    recovery.activate()
+
+    lazy val sub: TransferableSubscription = new TransferableSubscription(
+      () => activationCounter += 1,
+      () => {
+        deactivationCounter += 1
+        if (deactivationCounter == 1) {
+          isActiveInsideDeactivate = Some(sub.isActive)
+          sub.setOwner(recovery)
+        }
+      }
+    )
+
+    sub.setOwner(original)
+
+    assert(activationCounter == 1)
+    assert(deactivationCounter == 0)
+
+    // --
+
+    sub.clearOwner()
+
+    assert(isActiveInsideDeactivate.contains(true)) // active until deactivate() returns
+    assert(sub.hasOwner)
+    assert(sub.isCurrentOwnerActive)
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 1)
+    assert(sub.isActive)
+
+    // --
+
+    recovery.deactivate()
+
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 2)
+    assert(!sub.isActive)
+  }
+
   // -- Transfers made while the current owner is activating or deactivating --
   //  The owner reports being active throughout, but it reaches its subscriptions one by one.
 
