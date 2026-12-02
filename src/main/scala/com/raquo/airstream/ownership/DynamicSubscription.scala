@@ -71,8 +71,9 @@ class DynamicSubscription private (
         //  - we call .deactivate in a loop when iterating over subs – throwing would break it.
         //  - we have the same issue with other user-provided code e.g. in observers
         //  - Those user callbacks are marked with "must not throw", but perhaps we should be more resilient.
-        currentSubscription.kill()
+        // Cleared first: the cleanup may kill this dynamic subscription, which must not kill it again.
         maybeCurrentSubscription = None
+        currentSubscription.kill()
       }
     }
   }
