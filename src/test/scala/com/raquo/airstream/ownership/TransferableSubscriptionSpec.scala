@@ -230,6 +230,93 @@ class TransferableSubscriptionSpec extends UnitSpec {
     assert(deactivationCounter == 0)
   }
 
+  it("transfer to an inactive owner deactivates, and that owner's later activation activates again") {
+
+    var activationCounter = 0
+    var deactivationCounter = 0
+
+    val parentOwner1 = makeDynamicOwner()
+    val parentOwner2 = makeDynamicOwner()
+
+    parentOwner1.activate()
+
+    val sub = new TransferableSubscription(() => activationCounter += 1, () => deactivationCounter += 1)
+
+    sub.setOwner(parentOwner1)
+
+    assert(activationCounter == 1)
+    assert(deactivationCounter == 0)
+    assert(sub.isActive)
+
+    // --
+
+    sub.setOwner(parentOwner2) // inactive
+
+    assert(activationCounter == 1)
+    assert(deactivationCounter == 1)
+    assert(!sub.isActive)
+
+    // --
+
+    parentOwner2.activate()
+
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 1)
+    assert(sub.isActive)
+
+    // --
+
+    parentOwner2.deactivate()
+
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 2)
+    assert(!sub.isActive)
+  }
+
+  it("clearOwner deactivates, and a later setOwner to an active owner activates again") {
+
+    var activationCounter = 0
+    var deactivationCounter = 0
+
+    val parentOwner1 = makeDynamicOwner()
+    val parentOwner2 = makeDynamicOwner()
+
+    parentOwner1.activate()
+    parentOwner2.activate()
+
+    val sub = new TransferableSubscription(() => activationCounter += 1, () => deactivationCounter += 1)
+
+    sub.setOwner(parentOwner1)
+
+    assert(activationCounter == 1)
+    assert(deactivationCounter == 0)
+
+    // --
+
+    sub.clearOwner()
+
+    assert(activationCounter == 1)
+    assert(deactivationCounter == 1)
+    assert(!sub.hasOwner)
+    assert(!sub.isActive)
+
+    // --
+
+    sub.setOwner(parentOwner2)
+
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 1)
+    assert(sub.isActive)
+
+    // --
+
+    parentOwner2.deactivate()
+
+    assert(activationCounter == 2)
+    assert(deactivationCounter == 2)
+    assert(!sub.isActive)
+  }
+
   it("keeps the new owner installed by a deactivation callback during clearOwner") {
     val original = makeDynamicOwner()
     val recovery = makeDynamicOwner()
