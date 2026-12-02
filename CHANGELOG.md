@@ -4,7 +4,9 @@
   deactivation callback. Existing callers need no migration.
 * `DynamicOwner.activate()` called while the owner deactivates activates it once the
   deactivation has completed, unless a `deactivate()` called before then withdraws the
-  request. Activating an owner that is active outside a deactivation still throws.
+  request. If that activation fails, the owner deactivates what it started and
+  `deactivate()` passes the failure on. Activating an owner that is active outside a
+  deactivation still throws.
 * A `DynamicSubscription` killed from its own cleanup while its owner deactivates kills
   its subscription once. A `TransferableSubscription` given an active owner from its
   deactivation callback while its previous owner deactivates activates under the new one.
