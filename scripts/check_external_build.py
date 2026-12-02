@@ -15,7 +15,7 @@ def verify(repository):
         project.mkdir()
         (project / "build.properties").write_text("sbt.version=1.12.0\n")
         (project / "plugins.sbt").write_text(
-            'addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.11")\n'
+            'addSbtPlugin("org.scala-native" % "sbt-scala-native" % "0.5.13")\n'
         )
         (consumer / "build.sbt").write_text(
             'lazy val airstreamNative = ProjectRef(file(' + json.dumps(str(repository)) + '), "airstreamNative")\n'
