@@ -217,6 +217,54 @@ class DynamicOwnerSpec extends UnitSpec {
     dynOwner.isActive shouldBe true
   }
 
+  Seq("first", "second").foreach { thrower =>
+    it(s"a deferred activation that fails in the $thrower subscription releases what it started and leaves the owner inactive") {
+      val effects = mutable.Buffer[Effect[String]]()
+      val dynOwner = new DynamicOwner(() => fail("Attempted to use permakilled owner!"))
+      val rejected = new IllegalStateException("rejected activation")
+      var reactivate = true
+      var reject = false
+      Seq("first", "second").foreach { label =>
+        createSub(label, dynOwner, effects, onActivate = () => if (reject && label == thrower) { reject = false; throw rejected })
+      }
+      createSub(
+        "third",
+        dynOwner,
+        effects,
+        onDeactivate = () => if (reactivate) { reactivate = false; reject = true; dynOwner.activate() }
+      )
+      dynOwner.activate()
+      effects.clear()
+
+      // --
+
+      val thrown = intercept[IllegalStateException](dynOwner.deactivate())
+
+      (thrown eq rejected) shouldBe true
+      val started = if (thrower == "first") Nil else List(Effect("first", "activate"))
+      effects.toList shouldBe List(
+        Effect("first", "deactivate"),
+        Effect("second", "deactivate"),
+        Effect("third", "deactivate")
+      ) ++ started ++ List(
+        Effect(thrower, "activate")
+      ) ++ started.map(_.copy(value = "deactivate"))
+      dynOwner.isActive shouldBe false
+      effects.clear()
+
+      // --
+
+      dynOwner.activate()
+
+      effects.toList shouldBe List(
+        Effect("first", "activate"),
+        Effect("second", "activate"),
+        Effect("third", "activate")
+      )
+      dynOwner.isActive shouldBe true
+    }
+  }
+
   it("activating an active owner outside its deactivation still throws") {
     val dynOwner = new DynamicOwner(() => fail("Attempted to use permakilled owner!"))
     dynOwner.activate()

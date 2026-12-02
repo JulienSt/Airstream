@@ -53,7 +53,8 @@ extends Named {
   private var isActivationRequested = false
 
   // @Note[API] An activation requested *while* this owner deactivates is performed after the
-  //  deactivation completes, unless a deactivation requested before then withdraws it.
+  //  deactivation completes, unless a deactivation requested before then withdraws it. If that
+  //  activation fails, the owner deactivates again and `deactivate()` passes the failure on.
   //  Activating an owner that is active otherwise throws, as does deactivating one that is
   //  not active.
   //  - `isActive` stays true until the deactivation completes, so these checks rely on the
@@ -138,7 +139,19 @@ extends Named {
         isDeactivating = false
         isActivationRequested = false
       }
-      if (reactivate) activate()
+      if (reactivate) {
+        // Whoever requested this activation has already returned, so this owner releases what a
+        // failed activation started before passing the failure on.
+        try activate()
+        catch {
+          case failure: Throwable =>
+            if (isActive) {
+              try deactivate()
+              catch { case releaseFailure: Throwable => failure.addSuppressed(releaseFailure) }
+            }
+            throw failure
+        }
+      }
     } else {
       throw new Exception(s"Can not deactivate $this: it is not active")
     }
