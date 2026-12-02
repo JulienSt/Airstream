@@ -184,6 +184,49 @@ class DynamicOwnerSpec extends UnitSpec {
     dynOwner.isActive shouldBe false
   }
 
+  it("a deactivation requested after such an activation, still during the deactivation, withdraws it") {
+    val effects = mutable.Buffer[Effect[String]]()
+    val dynOwner = new DynamicOwner(() => fail("Attempted to use permakilled owner!"))
+    createSub("first", dynOwner, effects, onDeactivate = () => dynOwner.activate())
+    createSub("second", dynOwner, effects, onDeactivate = () => dynOwner.deactivate())
+    createSub("third", dynOwner, effects)
+    dynOwner.activate()
+    effects.clear()
+
+    // --
+
+    dynOwner.deactivate()
+
+    effects.toList shouldBe List(
+      Effect("first", "deactivate"),
+      Effect("second", "deactivate"),
+      Effect("third", "deactivate")
+    )
+    dynOwner.isActive shouldBe false
+    effects.clear()
+
+    // --
+
+    dynOwner.activate()
+
+    effects.toList shouldBe List(
+      Effect("first", "activate"),
+      Effect("second", "activate"),
+      Effect("third", "activate")
+    )
+    dynOwner.isActive shouldBe true
+  }
+
+  it("activating an active owner outside its deactivation still throws") {
+    val dynOwner = new DynamicOwner(() => fail("Attempted to use permakilled owner!"))
+    dynOwner.activate()
+
+    val thrown = intercept[Exception](dynOwner.activate())
+
+    thrown.getMessage shouldBe s"Can not activate $dynOwner: it is already active"
+    dynOwner.isActive shouldBe true
+  }
+
   Seq(false, true).foreach { injectPrepend =>
     // https://github.com/raquo/Airstream/issues/145
 

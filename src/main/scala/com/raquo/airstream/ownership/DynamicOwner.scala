@@ -53,8 +53,9 @@ extends Named {
   private var isActivationRequested = false
 
   // @Note[API] An activation requested *while* this owner deactivates is performed after the
-  //  deactivation completes. Activating an owner that is active otherwise throws, as does
-  //  deactivating one that is not active.
+  //  deactivation completes, unless a deactivation requested before then withdraws it.
+  //  Activating an owner that is active otherwise throws, as does deactivating one that is
+  //  not active.
   //  - `isActive` stays true until the deactivation completes, so these checks rely on the
   //    timing of updating `_maybeCurrentOwner` inside activate / deactivate. Keep in mind.
 
@@ -94,7 +95,10 @@ extends Named {
 
   def deactivate(): Unit = runtime.run {
     // println(s"    - deactivating $this (numSubs=${subscriptions.length})")
-    if (isActive) {
+    if (isActivationRequested) {
+      // Withdraws the activation requested during the deactivation that is still running.
+      isActivationRequested = false
+    } else if (isActive) {
       isDeactivating = true
       val reactivate = try {
         runtime.sharedStart.shared {
