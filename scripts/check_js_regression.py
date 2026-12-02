@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-BASELINE_COMMIT = "aa6818b7f523244f5abab29e4b56136fcc31183b"
+BASELINE_COMMIT = "c988545d81ed4c42998f5ad41e7b03cb513a46dc"
 SIZE_TOLERANCE = 0.01
 
 

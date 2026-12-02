@@ -2,6 +2,18 @@
 
 * `TransferableSubscription.clearOwner()` preserves an owner attached from its
   deactivation callback. Existing callers need no migration.
+* From upstream (raquo/master up to `c988545d`): `TransferableSubscription.isActive`
+  reports the subscription's own activation, and `setOwner` decides a live transfer
+  from it rather than from the current owner, so a move while an owner is still
+  activating or deactivating its subscriptions stays balanced.
+* From upstream: `WebStorageVar` sync reads the stored value on each storage event
+  instead of applying the event's value, so a stale event never writes an older
+  value back. The fork still enters the Var's runtime around that read.
+* Kept differently from upstream: upstream counts a subscription as active until
+  `deactivate()` returns, so an active owner set from inside that callback was taken
+  for a live transfer and never activated it. The fork's subscription holds its phase
+  and transfers live only when not deactivating, so such an owner activates it and
+  activations and deactivations stay balanced. `isActive` keeps upstream's meaning.
 
 # Changelog (pre-v0.11.0)
 
