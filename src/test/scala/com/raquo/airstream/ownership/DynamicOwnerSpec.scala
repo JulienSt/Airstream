@@ -142,6 +142,48 @@ class DynamicOwnerSpec extends UnitSpec {
     effects.clear()
   }
 
+  it("an activation requested during deactivation follows once the deactivation completes") {
+    val effects = mutable.Buffer[Effect[String]]()
+    val dynOwner = new DynamicOwner(() => fail("Attempted to use permakilled owner!"))
+    var reactivate = true
+    createSub("first", dynOwner, effects)
+    createSub(
+      "second",
+      dynOwner,
+      effects,
+      onDeactivate = () => if (reactivate) { reactivate = false; dynOwner.activate() }
+    )
+    createSub("third", dynOwner, effects)
+    dynOwner.activate()
+    effects.clear()
+
+    // --
+
+    dynOwner.deactivate()
+
+    effects.toList shouldBe List(
+      Effect("first", "deactivate"),
+      Effect("second", "deactivate"),
+      Effect("third", "deactivate"),
+      Effect("first", "activate"),
+      Effect("second", "activate"),
+      Effect("third", "activate")
+    )
+    dynOwner.isActive shouldBe true
+    effects.clear()
+
+    // --
+
+    dynOwner.deactivate()
+
+    effects.toList shouldBe List(
+      Effect("first", "deactivate"),
+      Effect("second", "deactivate"),
+      Effect("third", "deactivate")
+    )
+    dynOwner.isActive shouldBe false
+  }
+
   Seq(false, true).foreach { injectPrepend =>
     // https://github.com/raquo/Airstream/issues/145
 

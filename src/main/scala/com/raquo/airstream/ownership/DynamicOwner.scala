@@ -46,15 +46,24 @@ extends Named {
   /** Exposing this for testing mostly. Outside world should not need to know anything about this owner's subscriptions. */
   @inline def numSubscriptions: Int = subscriptions.length
 
-  // @Note[API] We don't allow activating the DynamicOwner *while* it is being deactivated (and vice versa)
-  //  - Currently this is enforced with isActive checks combined with the timing of updating `_maybeCurrentOwner`
-  //    inside activate / deactivate methods.
-  //  - That's a bit fragile, keep in mind
+  /** True while [[deactivate]] runs. */
+  private var isDeactivating = false
+
+  /** An [[activate]] call made while deactivating, performed once the deactivation completes. */
+  private var isActivationRequested = false
+
+  // @Note[API] An activation requested *while* this owner deactivates is performed after the
+  //  deactivation completes. Activating an owner that is active otherwise throws, as does
+  //  deactivating one that is not active.
+  //  - `isActive` stays true until the deactivation completes, so these checks rely on the
+  //    timing of updating `_maybeCurrentOwner` inside activate / deactivate. Keep in mind.
 
   // --
 
   def activate(): Unit = runtime.run {
-    if (!isActive) {
+    if (isDeactivating && !isActivationRequested) {
+      isActivationRequested = true
+    } else if (!isActive) {
       runtime.sharedStart.shared {
         val newOwner = new OneTimeOwner(onAccessAfterKilled)
         _maybeCurrentOwner = Some(newOwner)
@@ -86,38 +95,46 @@ extends Named {
   def deactivate(): Unit = runtime.run {
     // println(s"    - deactivating $this (numSubs=${subscriptions.length})")
     if (isActive) {
-      runtime.sharedStart.shared {
-        // println(s"> deactivate $this")
+      isDeactivating = true
+      val reactivate = try {
+        runtime.sharedStart.shared {
+          // println(s"> deactivate $this")
 
-        // We need to first deactivate all dynamic subscriptions.
-        // If we killed the current owner's subscriptions first instead,
-        // dynamic subscriptions would not have been notified about this,
-        // and would carry dead subscriptions inside of them.
+          // We need to first deactivate all dynamic subscriptions.
+          // If we killed the current owner's subscriptions first instead,
+          // dynamic subscriptions would not have been notified about this,
+          // and would carry dead subscriptions inside of them.
 
-        if (runtime.immediateDynSubRemovalFix145) {
-          subscriptions.forEachExisting(_.onDeactivate())
+          if (runtime.immediateDynSubRemovalFix145) {
+            subscriptions.forEachExisting(_.onDeactivate())
 
-          // After DynamicSubscription-s were removed from the DynamicOwner,
-          // we can now kill any other subscriptions that the user might
-          // have added to the current non-dynamic Owner.
-          _maybeCurrentOwner.foreach(_._killSubscriptions())
+            // After DynamicSubscription-s were removed from the DynamicOwner,
+            // we can now kill any other subscriptions that the user might
+            // have added to the current non-dynamic Owner.
+            _maybeCurrentOwner.foreach(_._killSubscriptions())
 
-        } else {
-          isSafeToRemoveSubscription = false
+          } else {
+            isSafeToRemoveSubscription = false
 
-          subscriptions.forEachExisting(_.onDeactivate())
+            subscriptions.forEachExisting(_.onDeactivate())
 
-          removePendingSubscriptionsNow()
+            removePendingSubscriptionsNow()
 
-          _maybeCurrentOwner.foreach(_._killSubscriptions())
+            _maybeCurrentOwner.foreach(_._killSubscriptions())
 
-          removePendingSubscriptionsNow()
+            removePendingSubscriptionsNow()
 
-          isSafeToRemoveSubscription = true
+            isSafeToRemoveSubscription = true
+          }
+
+          _maybeCurrentOwner = None
         }
-
-        _maybeCurrentOwner = None
+        isActivationRequested
+      } finally {
+        isDeactivating = false
+        isActivationRequested = false
       }
+      if (reactivate) activate()
     } else {
       throw new Exception(s"Can not deactivate $this: it is not active")
     }
