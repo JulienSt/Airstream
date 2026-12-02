@@ -4,6 +4,7 @@ import com.raquo.airstream.UnitSpec
 import com.raquo.airstream.core.AirstreamError
 import com.raquo.airstream.fixtures.Effect
 import com.raquo.airstream.ownership.ManualOwner
+import com.raquo.airstream.state.Var
 import org.scalajs.dom
 import org.scalatest.BeforeAndAfter
 
@@ -212,6 +213,86 @@ class WebStorageVarSpec extends UnitSpec with BeforeAndAfter {
 
     assertEquals(errorEffects.toList, Nil)
 
+    testOwner.killSubscriptions()
+    effects.clear()
+  }
+
+  it("localStorage sync never writes an older value back during a rapid sequence of storage events") {
+
+    val owner = new ManualOwner
+    val testOwner = new ManualOwner
+
+    val fooVar = WebStorageVar
+      .localStorage(key = "foo", syncOwner = Some(owner))
+      .withCodec[Foo](
+        encode = _.id.toString,
+        decode = str => Try(Foo(str.toInt)),
+        default = Success(Foo(-1))
+      )
+
+    val storedAfterEachEvent = mutable.Buffer[String]()
+
+    // The Var writes each new value to storage before later observers see it.
+    val storedAtEachEmission = mutable.Buffer[String]()
+
+    // Simulates a storage event from another tab that wrote `rawValue` to storage.
+    def externalEvent(rawValue: String): Unit = {
+      dom.window.dispatchEvent(new dom.StorageEvent("storage", new dom.StorageEventInit {
+        key = "foo"
+        newValue = rawValue
+        storageArea = dom.window.localStorage
+      }))
+      storedAfterEachEvent += dom.window.localStorage.getItem("foo")
+    }
+
+    fooVar.signal.foreach { foo =>
+      effects += Effect("signal", foo)
+      storedAtEachEmission += dom.window.localStorage.getItem("foo")
+    }(testOwner)
+    effects.clear()
+    storedAtEachEmission.clear()
+
+    // -- Events delivered while another Var's propagation holds the runtime
+
+    val trigger = Var(0)
+    trigger.signal.changes.foreach { _ =>
+      externalEvent("1")
+      externalEvent("2")
+      externalEvent("3")
+    }(testOwner)
+
+    // Another tab wrote 1, 2 and 3 before this tab processed any of their events.
+    dom.window.localStorage.setItem("foo", "1")
+    dom.window.localStorage.setItem("foo", "2")
+    dom.window.localStorage.setItem("foo", "3")
+
+    trigger.set(1)
+
+    assertEquals(storedAfterEachEvent.toList, List("3", "3", "3"))
+    assertEquals(storedAtEachEmission.toList, List("3"))
+    assertEquals(dom.window.localStorage.getItem("foo"), "3")
+    assertEquals(fooVar.tryNow(), Success(Foo(3)))
+    assertEquals(effects.toList, List(Effect("signal", Foo(3))))
+    storedAfterEachEvent.clear()
+    storedAtEachEmission.clear()
+    effects.clear()
+
+    // -- Events delivered outside of any propagation
+
+    dom.window.localStorage.setItem("foo", "4")
+    dom.window.localStorage.setItem("foo", "5")
+
+    externalEvent("4")
+    externalEvent("5")
+
+    assertEquals(storedAfterEachEvent.toList, List("5", "5"))
+    assertEquals(storedAtEachEmission.toList, List("5"))
+    assertEquals(fooVar.tryNow(), Success(Foo(5)))
+    assertEquals(effects.toList, List(Effect("signal", Foo(5))))
+
+    assertEquals(errorEffects.toList, Nil)
+
+    owner.killSubscriptions()
     testOwner.killSubscriptions()
     effects.clear()
   }
