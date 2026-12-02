@@ -121,8 +121,17 @@ class WebStorageVar[A] private[web] (
     pullOnce(distinctOnly = true)
     // Keep this var's value up-to-date. Enter this Var's runtime before reading it; inside its own propagation that is inline.
     val varRuntime = runtime
-    externalUpdates.foreach { ev =>
-      varRuntime.run(setFromStoredValue(Option(ev.newValue), distinctOnly = true))
+    externalUpdates.foreach { _ =>
+      // - The browser sends StorageEvent events asynchronously, so `ev.newValue`
+      //   does not necessarily match the latest value that is already available
+      //   in the shared storage.
+      // - Because `setFromStoredValue` ultimately writes the new value not only
+      //   to the var, but also to the underlying storage, we can't write `ev.newValue`
+      //   directly to this var, as this value could be stale.
+      // - To avoid this, we read the value from the storage instead.
+      // - Downside: our Var may skip/swallow rapidly consecutive events from other
+      //   tabs, only getting one latest value, but not intermediary events.
+      varRuntime.run(pullOnce(distinctOnly = true))
     }(syncOwner)
   }
 
