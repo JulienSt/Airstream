@@ -10,6 +10,26 @@
 * A `DynamicSubscription` killed from its own cleanup while its owner deactivates kills
   its subscription once. A `TransferableSubscription` given an active owner from its
   deactivation callback while its previous owner deactivates activates under the new one.
+* The fork carries upstream raquo/master up to `a298d66f`, except its Scala downgrade
+  to 3.8.4: the fork builds with Scala 3.9.0. ew is at 0.3.2, as upstream.
+* From upstream: `CallbackRegistry` (`com.raquo.airstream.util`), extracted from
+  `AirstreamError`; `unsafeRethrowErrorCallback` now lives there and
+  `AirstreamError.unsafeRethrowErrorCallback` points to it. In the fork it is shared
+  code: it warns through `DevTools` and rethrows a callback's error on a runtime's
+  timers. Each `Runtime` keeps its unhandled-error callbacks in one, so a callback
+  that unregisters itself during a send no longer stops the next one, and one
+  registered during a send runs from the next send on. Before, both threw out of
+  `sendUnhandledError` (on Scala.js only the first). A new runtime still starts with
+  a copy of the default runtime's callbacks.
+* From upstream: observer, subscription and `EventBus` source lists remove their first
+  item with `shift()`. The fork's own removal of the last item with `pop()` moved into
+  the same `removeAt`. On JVM and Native both are the same `ArrayBuffer` removal as
+  before, so removing from the front stays linear in the list's length there.
+* From upstream: `Splittable.findUpdate` / `findUpdateByIndex` stop at the first match
+  and copy only on a hit for `List`, `Vector`, `ArrayBuffer`, `JsArray`, `JsVector` and
+  `js.Array`, and return the same instance when nothing matches. For the three
+  JavaScript-shaped collections the copy is platform code (`PlatformCollections`):
+  upstream's on Scala.js, a copy of the fork's wrapper on JVM and Native.
 * From upstream (raquo/master up to `c988545d`): `TransferableSubscription.isActive`
   reports the subscription's own activation, and `setOwner` decides a live transfer
   from it rather than from the current owner, so a move while an owner is still
