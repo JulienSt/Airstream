@@ -156,6 +156,35 @@ class RuntimeSpec extends UnitSpec {
     }
   }
 
+  it("sends an unhandled error to the next callback when the one before it unregisters itself during the send") {
+    val runtime = Runtime.confined()
+    runtime.unregisterUnhandledErrorCallback(AirstreamError.consoleErrorCallback)
+    val log = mutable.Buffer[String]()
+    lazy val once: Throwable => Unit = { err =>
+      log += s"once-${err.getMessage}"
+      runtime.unregisterUnhandledErrorCallback(once)
+    }
+    runtime.registerUnhandledErrorCallback(once)
+    runtime.registerUnhandledErrorCallback(err => log += s"next-${err.getMessage}")
+    runtime.sendUnhandledError(new Exception("1"))
+    runtime.sendUnhandledError(new Exception("2"))
+    log.toList shouldBe List("once-1", "next-1", "next-2")
+  }
+
+  it("runs an unhandled-error callback registered during a send from the next send on") {
+    val runtime = Runtime.confined()
+    runtime.unregisterUnhandledErrorCallback(AirstreamError.consoleErrorCallback)
+    val log = mutable.Buffer[String]()
+    val added: Throwable => Unit = err => log += s"added-${err.getMessage}"
+    runtime.registerUnhandledErrorCallback { err =>
+      log += s"adder-${err.getMessage}"
+      if (err.getMessage == "1") runtime.registerUnhandledErrorCallback(added)
+    }
+    runtime.sendUnhandledError(new Exception("1"))
+    runtime.sendUnhandledError(new Exception("2"))
+    log.toList shouldBe List("adder-1", "adder-2", "added-2")
+  }
+
   it("takes the default runtime's configuration as a snapshot at creation and keeps its own copy afterwards") {
     val previousMaxDepth = Transaction.maxDepth
     try {
