@@ -3,7 +3,7 @@ package com.raquo.airstream.platform
 import scala.collection.mutable
 
 /** The raw JavaScript-array shape retained by Airstream's public splitting API on Native. */
-final class ScalaJsArray[A] private (private val underlying: mutable.ArrayBuffer[A]) {
+final class ScalaJsArray[A] private[platform] (private[platform] val underlying: mutable.ArrayBuffer[A]) {
 
   def length: Int = underlying.length
 

@@ -3,6 +3,7 @@ package com.raquo.airstream.eventbus
 import com.raquo.airstream.common.InternalNextErrorObserver
 import com.raquo.airstream.core.{EventStream, Protected, Runtime, Transaction, WritableStream}
 import com.raquo.airstream.platform.JsArray
+import com.raquo.airstream.util.removeAt
 
 class EventBusStream[A] private[eventbus] (
   parentDisplayName: => String
@@ -26,7 +27,7 @@ class EventBusStream[A] private[eventbus] (
   private[eventbus] def removeSource(sourceStream: EventStream[A]): Unit = {
     val index = sourceStreams.indexOf(sourceStream)
     if (index != -1) {
-      sourceStreams.splice(index, deleteCount = 1)
+      removeAt(sourceStreams, index)
       if (isStarted) {
         sourceStream.removeInternalObserver(observer = this)
       }

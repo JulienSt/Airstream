@@ -1,7 +1,8 @@
 package com.raquo.airstream.core
 
 import com.raquo.airstream.core.AirstreamError.{DeliveryRejected, SubmissionRejected, WaitInsideTurn}
-import com.raquo.airstream.platform.{AtomicCounter, DevTools, DiagnosticLevel, DiagnosticSink, FunctionDiagnosticSink, JsArray, RuntimePermit, RuntimeTimers}
+import com.raquo.airstream.platform.{AtomicCounter, DiagnosticLevel, DiagnosticSink, FunctionDiagnosticSink, JsArray, RuntimePermit, RuntimeTimers}
+import com.raquo.airstream.util.CallbackRegistry
 
 import scala.concurrent.{ExecutionContext, Future, Promise}
 import scala.util.control.NonFatal
@@ -34,7 +35,7 @@ import scala.util.control.NonFatal
   */
 final class Runtime private (
   gateFor: Runtime => RuntimeGate,
-  initialUnhandledErrorCallbacks: JsArray[Throwable => Unit]
+  private val unhandledErrorCallbacks: CallbackRegistry[Throwable]
 ) extends Named {
 
   /** How this runtime admits a thread. Built first by the function its factory passes in, never chosen by a constructor branch:
@@ -42,8 +43,6 @@ final class Runtime private (
     * Package visibility keeps the entry token's type tied to this gate when platform hot paths pair enterRun and exitRun.
     */
   private[airstream] val gate: RuntimeGate = gateFor(this)
-
-  private val unhandledErrorCallbacks: JsArray[Throwable => Unit] = initialUnhandledErrorCallbacks
 
   /** The mailbox of a scheduled runtime; null for a direct one, which runs a submitted command at once. Inline, so a program
     * whose only gate is the default one folds every mailbox branch away and links no mailbox.
@@ -648,17 +647,12 @@ final class Runtime private (
     * `AirstreamError.consoleErrorCallback`; a confined runtime starts with a copy of the default runtime's callbacks.
     */
   def registerUnhandledErrorCallback(fn: Throwable => Unit): Unit = {
-    unhandledErrorCallbacks.push(fn)
+    unhandledErrorCallbacks.register(fn)
   }
 
   /** Remove a callback added with [[registerUnhandledErrorCallback]]; throws when it is not registered here. */
   def unregisterUnhandledErrorCallback(fn: Throwable => Unit): Unit = {
-    val ix = unhandledErrorCallbacks.indexOf(fn)
-    if (ix >= 0) {
-      unhandledErrorCallbacks.splice(ix, deleteCount = 1)
-    } else {
-      throw new Exception("This function is not currently registered as unhandled error callback. Make sure you're not accidentally creating a new function value when calling this.")
-    }
+    unhandledErrorCallbacks.unregister(fn)
   }
 
   /** Report an error nothing in this runtime's graph handled to its callbacks. Unhandled error reporting is the last
@@ -666,18 +660,7 @@ final class Runtime private (
     */
   // @TODO[API,Integrity] How should we report errors here? Must make sure to not induce an infinite loop. Throw an error in a setTimeout?
   def sendUnhandledError(err: Throwable): Unit = {
-    unhandledErrorCallbacks.forEach { fn =>
-      try {
-        fn(err)
-      } catch {
-        case err: Throwable if fn == AirstreamError.unsafeRethrowErrorCallback =>
-          // Note: this does not let other error callbacks execute
-          throw err
-        case err: Throwable =>
-          DevTools.warn("Error processing an unhandled error callback:")
-          timers.setTimeout(0)(throw err)
-      }
-    }
+    unhandledErrorCallbacks.send(err, rethrowOn = this)
   }
 
   /** Check that the calling thread may access this runtime's graph right now, without entering: the check a derived
@@ -725,7 +708,11 @@ object Runtime {
     */
   val default: Runtime = new Runtime(
     _ => defaultGate,
-    initialUnhandledErrorCallbacks = JsArray(AirstreamError.consoleErrorCallback)
+    unhandledErrorCallbacks = {
+      val callbacks = new CallbackRegistry[Throwable](name = "unhandled error")
+      callbacks.register(AirstreamError.consoleErrorCallback)
+      callbacks
+    }
   )
 
   /** How many admitted commands a scheduled runtime's mailbox holds before it rejects the next one. */
@@ -780,7 +767,7 @@ object Runtime {
     */
   private def create(gateFor: Runtime => RuntimeGate): Runtime = {
     defaultGate.admitOtherRuntimes()
-    val runtime = new Runtime(gateFor, initialUnhandledErrorCallbacks = copyOf(default.unhandledErrorCallbacks))
+    val runtime = new Runtime(gateFor, unhandledErrorCallbacks = default.unhandledErrorCallbacks.copy())
     runtime.configureFrom(default)
     runtime
   }
@@ -804,12 +791,6 @@ object Runtime {
     if (active ne null) {
       throw WaitInsideTurn(active, receipt)
     }
-  }
-
-  private def copyOf(callbacks: JsArray[Throwable => Unit]): JsArray[Throwable => Unit] = {
-    val copy = JsArray[Throwable => Unit]()
-    callbacks.forEach(copy.push(_))
-    copy
   }
 
   /** The runtime a derived observable with this one parent belongs to, checked for access by the constructing thread. */

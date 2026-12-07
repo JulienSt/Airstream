@@ -26,6 +26,8 @@ package object platform {
     /** The immutable JavaScript vector retained by the splitting API. */
     type JsVector[A] = com.raquo.ew.JsVector[A]
 
+    val JsVector: com.raquo.ew.JsVector.type = com.raquo.ew.JsVector
+
     /** A raw JavaScript array retained by the splitting API. */
     type ScalaJsArray[A] = scala.scalajs.js.Array[A]
 

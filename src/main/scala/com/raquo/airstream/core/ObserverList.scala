@@ -1,6 +1,7 @@
 package com.raquo.airstream.core
 
 import com.raquo.airstream.platform.JsArray
+import com.raquo.airstream.util.removeAt
 
 class ObserverList[Obs <: AnyRef](
   private[core] val observers: JsArray[Obs]
@@ -17,11 +18,7 @@ class ObserverList[Obs <: AnyRef](
     val index = indexOfRef(observer)
     val shouldRemove = index != -1
     if (shouldRemove) {
-      if (index == observers.length - 1) {
-        val _ = observers.pop()
-      } else {
-        observers.splice(index, deleteCount = 1)
-      }
+      removeAt(observers, index)
     }
     shouldRemove
   }

@@ -1,6 +1,6 @@
 package com.raquo.airstream
 
-import com.raquo.airstream.platform.JsSet
+import com.raquo.airstream.platform.{JsArray, JsSet}
 
 import scala.util.{Failure, Success, Try}
 import scala.util.control.NonFatal
@@ -35,8 +35,28 @@ package object util {
     items.size != seenKeys.size
   }
 
+  /** Removes the item at `index` (must be a valid index) from `array`.
+    *
+    * For the first item we use `shift()`, which V8 does in O(1) by moving the array's
+    * start (except for very large arrays), whereas `splice(0, 1)` moves every other item.
+    * This makes removing many items in insertion order – e.g. when unmounting a long
+    * list, observers and subscriptions go away oldest-first – linear, not quadratic.
+    * The last item goes with `pop()`, which creates no array of removed items.
+    * On JVM and Native both ends call the same `ArrayBuffer` removal as `splice`: there the
+    * front removal stays linear in the length, as it was before.
+    */
+  @inline private[airstream] def removeAt[A](array: JsArray[A], index: Int): Unit = {
+    if (index == 0) {
+      val _ = array.shift()
+    } else if (index == array.length - 1) {
+      val _ = array.pop()
+    } else {
+      val _ = array.splice(index, deleteCount = 1)
+    }
+  }
+
   /** Like `Try(v).flatten`, but avoids allocating another `Success`. */
-  def tryOrFailure[A](v: => Try[A]): Try[A] = {
+  private[airstream] def tryOrFailure[A](v: => Try[A]): Try[A] = {
     try {
       v
     } catch {

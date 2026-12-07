@@ -15,6 +15,8 @@ package object platform {
 
     type JsVector = [A] =>> com.raquo.ew.JsVector[A]
 
+    val JsVector: com.raquo.ew.JsVector.type = com.raquo.ew.JsVector
+
     type ScalaJsArray = [A] =>> scala.scalajs.js.Array[A]
 
     type JsCallback[-A] = scala.scalajs.js.Function1[A, Unit]

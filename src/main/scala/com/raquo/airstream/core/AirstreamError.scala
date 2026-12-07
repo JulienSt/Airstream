@@ -1,6 +1,7 @@
 package com.raquo.airstream.core
 
 import com.raquo.airstream.platform.DevTools
+import com.raquo.airstream.util.CallbackRegistry
 
 sealed abstract class AirstreamError(message: String) extends Throwable(message)
 
@@ -240,14 +241,8 @@ object AirstreamError {
     DevTools.breakpoint()
   }
 
-  /** Note: this callback is allowed to throw, it is treated specially in
-    * `sendUnhandledError` such that other callbacks might not run after it.
-    * It's useful to fail tests in case of unhandled errors.
-    */
-  val unsafeRethrowErrorCallback: Throwable => Unit = { err =>
-    DevTools.warn("Using unsafe rethrow error callback. Note: other registered error callbacks might not run. Use with caution.")
-    throw err
-  }
+  /** See [[CallbackRegistry.unsafeRethrowErrorCallback]]. */
+  val unsafeRethrowErrorCallback: Throwable => Unit = CallbackRegistry.unsafeRethrowErrorCallback
 
   /** The safe way to rethrow an unhandled error */
   val delayedRethrowErrorCallback: Throwable => Unit = { err =>
