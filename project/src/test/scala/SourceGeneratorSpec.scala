@@ -7,6 +7,15 @@ import java.util.concurrent.atomic.AtomicReference
 /** Exercise the build generator without compiling Airstream's runtime modules. */
 object SourceGeneratorSpec {
 
+  /** Test files go below the checkout's ignored `.tmp/`, never into the system temporary directory. sbt runs the meta-build
+    * from the checkout root.
+    */
+  private def scratchDirectory(): java.nio.file.Path = {
+    val root = java.nio.file.Paths.get(sys.props("user.dir"))
+    require(Files.isRegularFile(root.resolve("project/Versions.scala")), s"Run SourceGeneratorSpec from the Airstream checkout, not $root")
+    Files.createTempDirectory(Files.createDirectories(root.resolve(".tmp")), "airstream-generator-test-")
+  }
+
   def main(args: Array[String]): Unit = {
     preservesCompleteOutputWhileGenerating()
     println("SourceGenerator: complete output remains visible during generation")
@@ -15,7 +24,7 @@ object SourceGeneratorSpec {
   }
 
   private def keepsUnchangedOutputTimestamp(): Unit = {
-    val directory = Files.createTempDirectory("airstream-generator-test-")
+    val directory = scratchDirectory()
     val output = directory.resolve("Generated.scala")
     def generate(): Unit = {
       new SourceGenerator(output.toFile) {
@@ -36,7 +45,7 @@ object SourceGeneratorSpec {
   }
 
   private def preservesCompleteOutputWhileGenerating(): Unit = {
-    val directory = Files.createTempDirectory("airstream-generator-test-")
+    val directory = scratchDirectory()
     val output = directory.resolve("Generated.scala")
     val previous = "object Previous {}\n".getBytes(UTF_8)
     Files.write(output, previous)

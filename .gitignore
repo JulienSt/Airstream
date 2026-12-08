@@ -35,3 +35,4 @@ __pycache__/
 
 # Local scratch data, probe logs and test temp files of agent sessions
 .tmp/
+.scala-build/

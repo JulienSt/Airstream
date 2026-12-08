@@ -30,15 +30,15 @@ Platform differences live in the build, not in the code. Platform-dependent deci
 corresponding `.js` or `.jvm-native` source file (with `.jvm` / `.native` available for target-specific code). Shared sources must read as if only one platform
 existed.
 
-Run `python3 scripts/check_platform_boundaries.py` before submitting a cross-platform change. The check
+Run `scala-cli run scripts/platform-boundaries` before submitting a cross-platform change. The check
 rejects runtime platform probes and direct Scala.js or Scala Native APIs in shared production sources.
 
 The fork currently includes upstream `c988545d81ed4c42998f5ad41e7b03cb513a46dc`.
-`python3 scripts/check_js_regression.py` runs the Scala.js tests and checks that an
+`scala-cli run scripts/js-regression` runs the Scala.js tests and checks that an
 optimized minimal consumer is no more than 1% larger than with that unmodified
-upstream commit. After merging a new upstream revision, update `BASELINE_COMMIT` there.
+upstream commit. After merging a new upstream revision, update `BaselineCommit` in `scripts/js-regression/JsRegression.scala`.
 
-Run `python3 scripts/check_external_build.py` to verify that another sbt build can
+Run `scala-cli run scripts/external-build` to verify that another sbt build can
 load the Native project through `ProjectRef` without receiving formatter downloads.
 
 JVM and Native compile the unchanged public Tuplez sources selected by

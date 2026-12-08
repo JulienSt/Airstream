@@ -33,13 +33,15 @@ jobs:
         uses: sbt/setup-sbt@v1
       - name: Run tests
         run: sbt +test
+      - name: Setup Scala CLI
+        uses: VirtusLab/scala-cli-setup@v1
       - name: Test JavaScript regression checker
-        run: python3 -m unittest scripts/tests/test_check_js_regression.py
+        run: scala-cli test scripts/js-regression
       - name: Test shared platform boundary checker
-        run: python3 -m unittest scripts/tests/test_check_platform_boundaries.py
+        run: scala-cli test scripts/platform-boundaries
       - name: Check shared platform boundaries
-        run: python3 scripts/check_platform_boundaries.py
+        run: scala-cli run scripts/platform-boundaries
       - name: Check external source-build integration
-        run: python3 scripts/check_external_build.py
+        run: scala-cli run scripts/external-build
       - name: Compare JavaScript size with upstream Airstream
-        run: python3 scripts/check_js_regression.py
+        run: scala-cli run scripts/js-regression
